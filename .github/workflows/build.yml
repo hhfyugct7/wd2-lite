@@ -1,0 +1,98 @@
+name: Build Watch Dogs 2
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Restore signing key
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KS" || { echo "::error::KEYSTORE_BASE64 secret is missing"; exit 1; }
+          printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/wd2.jks"
+          keytool -list -keystore "$RUNNER_TEMP/wd2.jks" -storepass "$KEYSTORE_PASSWORD" > /dev/null
+          {
+            echo "storeFile=$RUNNER_TEMP/wd2.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > key.properties
+          echo "Signing key ready ($(wc -c < "$RUNNER_TEMP/wd2.jks") bytes)"
+
+      - name: Install Vulkan validation layer (build-time asset)
+        run: |
+          set -euo pipefail
+          VVL_VERSION="1.4.357.0"
+          VVL_SHA256="daaeac9291167a2d5257a8a0f7c0a86e56d0821d0211af661710fe68c8040ffa"
+          VVL_ARCHIVE="$RUNNER_TEMP/android-binaries-$VVL_VERSION.tar.gz"
+          VVL_DIR="$RUNNER_TEMP/vulkan-validation-layers"
+          curl --retry 3 -fL "https://github.com/KhronosGroup/Vulkan-ValidationLayers/releases/download/vulkan-sdk-$VVL_VERSION/android-binaries-$VVL_VERSION.tar.gz" -o "$VVL_ARCHIVE"
+          echo "$VVL_SHA256  $VVL_ARCHIVE" | sha256sum -c -
+          mkdir -p "$VVL_DIR"
+          tar -xzf "$VVL_ARCHIVE" -C "$VVL_DIR"
+          LAYER="$(find "$VVL_DIR" -type f -path '*/arm64-v8a/libVkLayer_khronos_validation.so' -print -quit)"
+          test -n "$LAYER"
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp "$LAYER" app/src/main/jniLibs/arm64-v8a/libVkLayer_khronos_validation.so
+
+      - name: Prepare Gradle distribution
+        run: bash .github/scripts/prepare-gradle.sh
+
+      - name: Build signed release APK
+        run: >-
+          bash gradlew assembleRelease --no-daemon --max-workers=2
+          -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
+          -Pkotlin.compiler.execution.strategy=in-process
+          --no-configuration-cache --stacktrace
+
+      - name: Verify and report APK
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          ls -lh "$APK"
+          sha256sum "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | head -3
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -1
+
+      - name: Remove signing material
+        if: always()
+        run: rm -f key.properties "$RUNNER_TEMP/wd2.jks"
+
+      - name: Publish APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Watch Dogs 2 build ${{ github.run_number }}
+          body: |
+            Winlator Ludashi 5.0 fork with a Watch Dogs 2 only launcher.
+            Runs the game via FEXCore + Proton 11 (arm64ec) + DXVK, 720p by default, 30 fps cap.
+            Box64 is not used. Game files are never bundled.
+          files: app/build/outputs/apk/release/*.apk
