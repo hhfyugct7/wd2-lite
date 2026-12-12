@@ -820,12 +820,14 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="app_info_forked_from">Forked from</string>
     <string name="wd2_subtitle">FEXCore + Proton 11 arm64ec \u00b7 DXVK \u00b7 Turnip</string>
     <string name="wd2_launch">Launch game</string>
-    <string name="wd2_settings">Settings</string>
+    <string name="wd2_settings">Tuning</string>
     <string name="wd2_back">Back</string>
+    <string name="wd2_open_app">Open full app</string>
+    <string name="wd2_open_app_desc">Shortcuts, per-game settings, FEXCore versions, file manager</string>
     <string name="wd2_check_folder">Check</string>
     <string name="wd2_resolution">Resolution</string>
     <string name="wd2_fexcore_preset">FEXCore CPU preset</string>
     <string name="wd2_ssbs">Force SSBS (faster atomics on Kryo/Oryon cores)</string>
     <string name="wd2_game_files">Game files</string>
-    <string name="wd2_footer">Watch Dogs 2 is a Windows game and has no Android build; it runs through transcugation, not a port. Heat is the main variable in frame stability.</string>
+    <string name="wd2_footer">Watch Dogs 2 is a Windows game and has no Android build; it runs through translation, not a port. Heat is the main variable in frame stability.</string>
 </resources>

@@ -35,6 +35,7 @@ public class WD2Launcher extends AppCompatActivity {
     private ProgressBar progressBar;
     private Button btLaunch;
     private Button btSettings;
+    private Button btOpenApp;
     private boolean busy;
 
     @Override
@@ -46,9 +47,11 @@ public class WD2Launcher extends AppCompatActivity {
         progressBar = findViewById(R.id.ProgressBar);
         btLaunch = findViewById(R.id.BTLaunch);
         btSettings = findViewById(R.id.BTSettings);
+        btOpenApp = findViewById(R.id.BTOpenApp);
 
         btLaunch.setOnClickListener((v) -> launch());
         btSettings.setOnClickListener((v) -> startActivity(new Intent(this, WD2SettingsActivity.class)));
+        btOpenApp.setOnClickListener((v) -> openFullApp());
 
         if (requestStoragePermission()) return;
         refreshState();
@@ -91,10 +94,14 @@ public class WD2Launcher extends AppCompatActivity {
         else setStatus("Game files found. Tap launch to set everything up", false);
     }
 
+    /** The complete Ludashi UI: shortcuts, per-game settings, contents, file manager, settings. */
+    private void openFullApp() {
+        startActivity(new Intent(this, com.winlator.cmod.MainActivity.class));
+    }
+
     /** Delegates to the app's own installer, which shows progress and reports when done. */
     private void installSystemFiles() {
-        Intent intent = new Intent(Intent.ACTION_MAIN).setComponent(new android.content.ComponentName(this, "com.winlator.cmod.MainActivity"));
-        startActivity(intent);
+        openFullApp();
     }
 
     private void setStatus(String text, boolean isBusy) {
@@ -103,6 +110,7 @@ public class WD2Launcher extends AppCompatActivity {
         progressBar.setVisibility(isBusy ? View.VISIBLE : View.GONE);
         btLaunch.setEnabled(!isBusy);
         btSettings.setEnabled(!isBusy);
+        btOpenApp.setEnabled(!isBusy);
     }
 
     private Container findContainer() {
