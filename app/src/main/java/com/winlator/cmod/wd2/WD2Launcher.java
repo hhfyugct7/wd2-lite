@@ -139,6 +139,24 @@ public class WD2Launcher extends AppCompatActivity {
             return;
         }
 
+        ContentsManager contentsManager = new ContentsManager(this);
+        if (!WD2Profile.isArm64EcDxvkInstalled(contentsManager)) {
+            // DXVK must be the arm64ec build before the prefix is populated, else
+            // the x86_64 DXVK from the APK is the one the container gets.
+            setStatus("Installing the arm64ec DXVK build (once, ~8 MB)", true);
+            WD2Profile.installArm64EcDxvk(contentsManager, getCacheDir(), (error) -> runOnUiThread(() -> {
+                if (error != null) {
+                    setStatus("DXVK install failed: " + error, false);
+                    return;
+                }
+                continueLaunch();
+            }));
+            return;
+        }
+        continueLaunch();
+    }
+
+    private void continueLaunch() {
         Container container = findContainer();
         if (container != null) {
             startGame(container);

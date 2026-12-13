@@ -1,16 +1,26 @@
 package com.winlator.cmod.wd2;
 
 import com.winlator.cmod.container.Container;
-import com.winlator.cmod.core.DefaultVersion;
+import com.winlator.cmod.contents.ContentProfile;
+import com.winlator.cmod.contents.ContentsManager;
+import com.winlator.cmod.contents.Downloader;
 
 import org.json.JSONException;
 import org.json.JSONObject;
+
+import java.io.File;
+import java.util.List;
 
 /**
  * Watch Dogs 2 profile for this fork (Winlator Ludashi 5.0 base).
  *
  * The game runs as x86-64 Windows code translated by FEXCore into an ARM64EC
  * Proton 11 prefix - the fast path on Snapdragon. Box64 is not used.
+ *
+ * The DXVK build matters more than any switch here: with an arm64ec DXVK the
+ * Direct3D translation runs natively next to the emulated game. The x86_64
+ * DXVK bundled in the APK is run through FEX as well, so the launcher installs
+ * an arm64ec build on first run instead of leaving that on the table.
  */
 public abstract class WD2Profile {
     public static final String CONTAINER_NAME = "Watch Dogs 2";
@@ -19,40 +29,33 @@ public abstract class WD2Profile {
     public static final String SHORTCUT_NAME = "Watch Dogs 2.desktop";
     public static final String MAIN_WINE = "proton-11.0-7-arm64ec";
 
+    /**
+     * arm64ec DXVK, the closest available build to the configuration reported
+     * working for a full playthrough on an arm64ec prefix (DXVK 2.6 arm64ec).
+     */
+    public static final String DXVK_VERSION = "2.6.2-arm64ec-gplasync";
+    public static final String DXVK_URL = "https://github.com/StevenMXZ/Winlator-Contents/raw/refs/heads/main/DXVK/dxvk-2.6.2-arm64ec-gplasync.wcp";
+
     public static final String SCREEN_SIZE = "1280x720";
     public static final String FPS_CAP = "30";
 
-    /**
-     * FEXCore Intermediate keeps single-threaded TSO (the Disrupt engine relies
-     * on it) and drops the vector/memcpy TSO checks that only cost time.
-     * PERFORMANCE turns TSO off completely: faster, but some engines misbehave.
-     */
+    /** FEXCore Intermediate keeps single-threaded TSO, which the Disrupt engine relies on. */
     public static final String FEXCORE_PRESET = "INTERMEDIATE";
 
-    /**
-     * DXVK capped at 30 fps for frame pacing; async shader compilation left off
-     * so compile cost is paid up front instead of as hitches mid-drive.
-     *
-     * Note: this is the x86_64 DXVK the APK bundles, so under the arm64ec
-     * prefix DXVK itself runs translated. An arm64ec DXVK package (installed
-     * from Contents) runs it natively and is faster - the settings screen says so.
-     */
     public static String dxwrapperConfig() {
-        return "version=" + DefaultVersion.DXVK +
+        // async=1: the gplasync package precompiles pipelines in parallel instead of
+        // stalling the frame; the person who finished the game used the async build.
+        return "version=" + DXVK_VERSION +
             ",framerate=" + FPS_CAP +
-            ",async=0,asyncCache=0" +
-            ",vkd3dVersion=" + DefaultVersion.VKD3D +
+            ",async=1,asyncCache=1" +
+            ",vkd3dVersion=None" +
             ",vkd3dLevel=12_1" +
             ",ddrawrapper=none" +
             ",csmt=3" +
             ",videoMemorySize=2048";
     }
 
-    /**
-     * Wrapper (Vortek) config. maxDeviceMemory caps the Vulkan memory pool the
-     * wrapper exposes, which keeps FEX's JIT cache + Proton + the game in RAM.
-     * presentMode mailbox avoids double-buffered stalls in the open world.
-     */
+    /** Wrapper config: 2 GB reported VRAM matches the working report; mailbox avoids present stalls. */
     public static String graphicsDriverConfig() {
         return "vulkanVersion=1.3" +
             ";version=" +
@@ -69,8 +72,6 @@ public abstract class WD2Profile {
     }
 
     public static String envVars() {
-        // Turnip on Adreno a7xx: noconform skips conformance paths the game
-        // never triggers; sysmem avoids GMEM pressure in a streaming world.
         return "TU_DEBUG=noconform,sysmem " +
                "MESA_SHADER_CACHE_DISABLE=false " +
                "MESA_SHADER_CACHE_MAX_SIZE=1024MB " +
@@ -78,7 +79,6 @@ public abstract class WD2Profile {
                "WINEDLLOVERRIDES=uplay_r1_loader64=d;upc_r2_loader64=d";
     }
 
-    /** Container JSON for ContainerManager.createContainerAsync (wineVersion is mandatory there). */
     public static JSONObject containerData() {
         try {
             JSONObject data = new JSONObject();
@@ -102,11 +102,55 @@ public abstract class WD2Profile {
         }
     }
 
+    /** True when the arm64ec DXVK from WD2Profile is already installed as content. */
+    public static boolean isArm64EcDxvkInstalled(ContentsManager manager) {
+        List<ContentProfile> profiles = manager.getInstalledProfiles(ContentProfile.ContentType.CONTENT_TYPE_DXVK);
+        if (profiles == null) return false;
+        for (ContentProfile profile : profiles) {
+            if (DXVK_VERSION.equals(profile.verName)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Downloads and installs the arm64ec DXVK package. Runs off the main thread;
+     * the callback reports the outcome on the calling thread.
+     */
+    public static void installArm64EcDxvk(final ContentsManager manager, final File cacheDir, final java.util.function.Consumer<String> onDone) {
+        new Thread(() -> {
+            File output = null;
+            String error = null;
+            try {
+                output = File.createTempFile("wd2-dxvk-", ".wcp", cacheDir);
+                if (!Downloader.downloadFile(DXVK_URL, output)) throw new java.io.IOException("Download failed");
+                manager.extraContentFile(android.net.Uri.fromFile(output), new ContentsManager.OnInstallFinishedCallback() {
+                    @Override
+                    public void onFailed(ContentsManager.InstallFailedReason reason, Exception e) {
+                        android.util.Log.e("WD2Profile", "arm64ec DXVK install failed: " + reason, e);
+                    }
+
+                    @Override
+                    public void onSucceed(ContentProfile profile) {
+                        android.util.Log.d("WD2Profile", "arm64ec DXVK installed: " + profile.verName);
+                    }
+                });
+            }
+            catch (Exception e) {
+                error = e.getMessage() != null ? e.getMessage() : e.toString();
+            }
+            finally {
+                if (output != null) output.delete();
+            }
+            final String failure = error;
+            onDone.accept(failure);
+        }).start();
+    }
+
     /** Writes the game's .desktop shortcut into the container's desktop folder. */
     public static void writeShortcut(Container container) throws Exception {
-        java.io.File desktopDir = container.getDesktopDir();
+        File desktopDir = container.getDesktopDir();
         if (!desktopDir.isDirectory() && !desktopDir.mkdirs()) throw new java.io.IOException("Cannot create " + desktopDir);
-        java.io.File file = new java.io.File(desktopDir, SHORTCUT_NAME);
+        File file = new File(desktopDir, SHORTCUT_NAME);
 
         String execPath = GAME_DIR + "/" + GAME_EXE;
         String execDir = execPath.substring(0, execPath.lastIndexOf('/'));
