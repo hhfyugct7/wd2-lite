@@ -818,7 +818,7 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="app_info_developed_by">Developed by</string>
     <string name="app_info_maintainer">Maintainer</string>
     <string name="app_info_forked_from">Forked from</string>
-    <string name="wd2_subtitle">FEXCore + Proton 11 arm64ec \u00b7 DXVK \u00b7 Turnip</string>
+    <string name="wd2_subtitle">FEXCore + Proton 11 arm64ec \u00b7 DXVK \u00b7 720p \u00b7 30 fps</string>
     <string name="wd2_launch">Launch game</string>
     <string name="wd2_settings">Tuning</string>
     <string name="wd2_back">Back</string>
@@ -826,8 +826,15 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="wd2_open_app_desc">Shortcuts, per-game settings, FEXCore versions, file manager</string>
     <string name="wd2_check_folder">Check</string>
     <string name="wd2_resolution">Resolution</string>
+    <string name="wd2_dxvk">DXVK build</string>
+    <string name="wd2_fps_cap">Frame rate cap</string>
+    <string name="wd2_vram">Video memory reported to the game</string>
+    <string name="wd2_driver">Graphics driver</string>
+    <string name="wd2_cpu">CPU cores</string>
     <string name="wd2_fexcore_preset">FEXCore CPU preset</string>
-    <string name="wd2_ssbs">Force SSBS (faster atomics on Kryo/Oryon cores)</string>
+    <string name="wd2_ssbs">Force SSBS (shadow-stack protection for the ARM64 Wine side; keep it on unless the game crashes)</string>
+    <string name="wd2_game_profile">In-game performance profile</string>
+    <string name="wd2_apply_profile">Apply now</string>
     <string name="wd2_game_files">Game files</string>
     <string name="wd2_footer">Watch Dogs 2 is a Windows game and has no Android build; it runs through translation, not a port. Heat is the main variable in frame stability.</string>
 </resources>

@@ -5,3 +5,4 @@ build/
 app/.cxx/
 app/src/main/assets/imagefs.tar.zst
 app/src/main/assets/proton-*.tar.zst
+.kotlin/
