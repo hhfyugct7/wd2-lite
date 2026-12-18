@@ -12,7 +12,6 @@ import com.winlator.cmod.core.EnvVars;
 import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.core.GPUInformation;
 import com.winlator.cmod.core.KeyValueSet;
-import com.winlator.cmod.core.StringUtils;
 import com.winlator.cmod.fexcore.FEXCorePreset;
 import com.winlator.cmod.xenvironment.ImageFs;
 
@@ -24,7 +23,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -412,11 +410,17 @@ public abstract class WD2Profile {
     /**
      * Writes the game's .desktop shortcut into the container's desktop folder.
      *
-     * The Exec line follows the exact shape Ludashi's own file manager writes
-     * (env WINEPREFIX=... wine <path>): the path has to point into the
-     * container's drive mapping, because Ludashi rebuilds the launch command
-     * as "winhandler.exe /dir <dir> <exe>" and re-uses whatever the
-     * Exec line contains after "wine ".
+     * The Exec line has the exact shape Ludashi's own file manager writes
+     * (env WINEPREFIX=... wine "<host path>"), because that is the form
+     * the launcher understands: it takes everything after "wine " as the
+     * program and rebuilds the command as
+     * "winhandler.exe /dir <folder> <exe>".
+     *
+     * The path must therefore be the path on the phone, not a path inside the
+     * container: Wine turns that folder into a drive letter through the
+     * container's drive mapping (F: = /storage/emulated/0), while a path such
+     * as /home/xuser-3/... does not exist on the phone at all and the game
+     * would never start.
      */
     public static void writeShortcut(Context context, Container container) throws Exception {
         File desktopDir = container.getDesktopDir();
@@ -424,11 +428,11 @@ public abstract class WD2Profile {
         File file = new File(desktopDir, SHORTCUT_NAME);
 
         String wineHome = wineHome(context, container);
-        String execPath = mappedPath(container, wineHome, GAME_DIR + "/" + GAME_EXE);
+        String execPath = GAME_DIR + "/" + GAME_EXE;
 
         String content = "[Desktop Entry]\n" +
                 "Name=Watch Dogs 2\n" +
-                "Exec=env WINEPREFIX=\"" + wineHome + "/.wine\" wine " + StringUtils.escapeFileDOSPath(execPath) + "\n" +
+                "Exec=env WINEPREFIX=\"" + wineHome + "/.wine\" wine \"" + execPath + "\"\n" +
                 "Type=Application\n" +
                 "Icon=steam_icon_447040\n" +
                 "container_id:" + container.id + "\n" +
@@ -449,34 +453,13 @@ public abstract class WD2Profile {
         FileUtils.writeString(file, content);
     }
 
-    /** The container's home as seen from inside the Linux namespace, e.g. /home/xuser-3. */
+    /**
+     * The container's home as seen from inside the Linux namespace, e.g. /home/xuser-3.
+     */
     private static String wineHome(Context context, Container container) {
         String imagefsPath = normalize(new File(context.getFilesDir(), "imagefs").getAbsolutePath());
         String rootPath = normalize(container.getRootDir().getAbsolutePath());
         return rootPath.startsWith(imagefsPath) ? rootPath.substring(imagefsPath.length()) : ImageFs.HOME_PATH;
-    }
-
-    /**
-     * Expresses a unix path through the container's drive mapping, the way
-     * Ludashi's file manager does: /storage/emulated/0/... becomes
-     * <home>/.wine/dosdevices/f:/... when the container maps F: to the
-     * external storage.
-     */
-    private static String mappedPath(Container container, String wineHome, String unixPath) {
-        String target = normalize(unixPath);
-        for (String[] drive : container.drivesIterator()) {
-            if (drive == null || drive.length < 2 || drive[0] == null || drive[1] == null) continue;
-            String letter = drive[0].replace(":", "").trim().toLowerCase(Locale.ENGLISH);
-            String drivePath = normalize(drive[1]);
-            if (letter.isEmpty() || drivePath.isEmpty()) continue;
-            if (target.equals(drivePath) || target.startsWith(drivePath + "/")) {
-                String relative = target.substring(drivePath.length());
-                while (relative.startsWith("/")) relative = relative.substring(1);
-                String prefix = wineHome + "/.wine/dosdevices/" + letter + ":";
-                return relative.isEmpty() ? prefix : prefix + "/" + relative;
-            }
-        }
-        return target;
     }
 
     private static String normalize(String path) {
