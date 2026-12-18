@@ -477,6 +477,14 @@ public abstract class WD2Profile {
                 "/Documents/My Games/Watch_Dogs 2/WD2_GamerProfile.xml");
     }
 
+    /** Rendering options that cost the most on a phone, set to the lowest level. */
+    private static final String[] LOW_QUALITY = {
+            "EnvironmentQuality", "AntiPortalQuality", "PostFxQuality",
+            "WaterQuality", "ParaboloidReflectionQuality", "ScreenspaceReflectionQuality",
+            "DepthPassQuality", "VegetationQuality", "TerrainQuality", "GeometryQuality",
+            "ShadowQuality", "ParticlesQuality", "ConfettiQuality",
+    };
+
     /**
      * Applies the performance profile to the game's own settings file.
      *
@@ -485,34 +493,75 @@ public abstract class WD2Profile {
      * DeferredFxQuality is the one exception: PCGamingWiki documents adding it
      * next to ConfettiQuality when it is missing.
      *
+     * The first time a profile is seen, the expensive rendering options are
+     * dropped to their lowest level and a marker file is left behind. From
+     * then on only the resolution, the frame cap and the frame pacing options
+     * are enforced, so quality changes made inside the game survive.
+     *
      * Returns true when the file was found and patched.
      */
     public static boolean applyGamerProfile(Container container) {
         File file = gamerProfileFile(container);
         if (!file.isFile()) return false;
+        File marker = new File(file.getParentFile(), file.getName() + ".wd2-tuned");
         try {
             String xml = FileUtils.readString(file);
             String patched = xml;
 
-            patched = setAttribute(patched, "DeferredFxQuality", "pc");
+            // Frame pacing, always enforced: these are what make the frame
+            // time flat rather than the image cheap.
             patched = setAttribute(patched, "MaxDriverBufferedFrames", "1");
-            patched = setAttribute(patched, "OptimizedDepthOfField", "1");
-            patched = setAttribute(patched, "OptimizedMotionBlur", "0");
+            patched = setAttribute(patched, "VSync", "0");
             patched = setAttribute(patched, "Smoothness", "0");
             patched = setAttribute(patched, "ForceAspectRatio", "1.777777777777778");
 
             String[] size = container.getScreenSize().split("x");
             if (size.length == 2) {
+                // ResolutionX/Y is the resolution the game renders at;
+                // Window/Fullscreen only describe the window.
+                patched = setAttribute(patched, "ResolutionX", size[0]);
+                patched = setAttribute(patched, "ResolutionY", size[1]);
                 patched = setAttribute(patched, "WindowWidth", size[0]);
                 patched = setAttribute(patched, "WindowHeight", size[1]);
                 patched = setAttribute(patched, "FullscreenWidth", size[0]);
                 patched = setAttribute(patched, "FullscreenHeight", size[1]);
             }
 
+            // The engine's own limiter is better than a present-only cap: it
+            // also stops the simulation and the rendering work, which is what
+            // keeps the phone cool enough to hold the frame rate.
+            String cap = new KeyValueSet(container.getDXWrapperConfig()).get("framerate");
+            if (cap != null && !cap.isEmpty() && !cap.equals("0"))
+                patched = setAttribute(patched, "FpsLimit", cap);
+
+            if (!marker.isFile()) {
+                patched = setAttribute(patched, "Quality", "pc_custom");
+                for (String key : LOW_QUALITY) patched = setAttribute(patched, key, "pc_0");
+                // Textures cost memory rather than frame time, so keep them one
+                // step above the floor to avoid a muddy image for no gain.
+                patched = setAttribute(patched, "TextureQuality", "pc_1");
+                patched = setAttribute(patched, "TextureResolutionQuality", "pc_1");
+                patched = setAttribute(patched, "AAMode", "0");
+                patched = setAttribute(patched, "AOMode", "0");
+                patched = setAttribute(patched, "MultiSampleMode", "0");
+                patched = setAttribute(patched, "TemporalFiltering", "0");
+                patched = setAttribute(patched, "HeadlightShadowsLevel", "0");
+                patched = setAttribute(patched, "DepthOfField", "0");
+                patched = setAttribute(patched, "MotionBlur", "0");
+                patched = setAttribute(patched, "Bloom", "0");
+                patched = setAttribute(patched, "OptimizedDepthOfField", "1");
+                patched = setAttribute(patched, "OptimizedMotionBlur", "0");
+                patched = setAttribute(patched, "SuperSampling", "0");
+                patched = setAttribute(patched, "HDR", "1");
+                // The documented fix for Disrupt's frame drops.
+                patched = setAttribute(patched, "DeferredFxQuality", "pc");
+            }
+
             if (!patched.equals(xml)) {
                 FileUtils.writeString(file, patched);
                 Log.d(TAG, "Patched WD2_GamerProfile.xml");
             }
+            if (!marker.isFile()) FileUtils.writeString(marker, "low quality applied once\n");
             return true;
         }
         catch (Exception e) {
@@ -521,9 +570,14 @@ public abstract class WD2Profile {
         }
     }
 
-    /** Rewrites an existing attribute; adds DeferredFxQuality if it is absent. */
+    /**
+     * Rewrites an existing attribute; adds DeferredFxQuality if it is absent.
+     *
+     * The look-behind matters: a bare Quality="..." pattern would also match
+     * the tail of EnvironmentQuality="..." and rewrite every quality option.
+     */
     private static String setAttribute(String xml, String key, String value) {
-        String pattern = Pattern.quote(key) + "=\"[^\"]*\"";
+        String pattern = "(?<![A-Za-z0-9_])" + Pattern.quote(key) + "=\"[^\"]*\"";
         if (Pattern.compile(pattern).matcher(xml).find()) {
             return xml.replaceAll(pattern, Matcher.quoteReplacement(key + "=\"" + value + "\""));
         }
