@@ -98,6 +98,25 @@
                 android:textColor="@color/colorAccentDark"
                 android:textSize="11sp" />
 
+            <Button
+                android:id="@+id/BTDiagnostics"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="16dp"
+                android:background="@color/button_neutral_dark"
+                android:text="@string/wd2_diagnostics"
+                android:textColor="@color/white"
+                android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:text="@string/wd2_diagnostics_desc"
+                android:textColor="@color/colorAccentDark"
+                android:textSize="11sp" />
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

@@ -824,6 +824,8 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="wd2_back">Back</string>
     <string name="wd2_open_app">Open full app</string>
     <string name="wd2_open_app_desc">Shortcuts, per-game settings, FEXCore versions, file manager</string>
+    <string name="wd2_diagnostics">Save diagnostics</string>
+    <string name="wd2_diagnostics_desc">Writes the container settings, the launch command and the last launch log to Download/wd2-diagnostics.txt</string>
     <string name="wd2_check_folder">Check</string>
     <string name="wd2_resolution">Resolution</string>
     <string name="wd2_dxvk">DXVK build</string>

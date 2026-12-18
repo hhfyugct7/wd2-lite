@@ -37,6 +37,7 @@ public class WD2Launcher extends AppCompatActivity {
     private Button btLaunch;
     private Button btSettings;
     private Button btOpenApp;
+    private Button btDiagnostics;
     private boolean busy;
 
     private ContentsManager contentsManager;
@@ -52,13 +53,20 @@ public class WD2Launcher extends AppCompatActivity {
         btLaunch = findViewById(R.id.BTLaunch);
         btSettings = findViewById(R.id.BTSettings);
         btOpenApp = findViewById(R.id.BTOpenApp);
+        btDiagnostics = findViewById(R.id.BTDiagnostics);
 
         contentsManager = new ContentsManager(this);
         settings = WD2Settings.load(this);
 
+        // Ludashi only writes its launch log when this is on. Without it a
+        // failed start leaves no trace, so keep it on for this wrapper.
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                .edit().putBoolean("enable_winlator_logs", true).apply();
+
         btLaunch.setOnClickListener((v) -> launch());
         btSettings.setOnClickListener((v) -> startActivity(new Intent(this, WD2SettingsActivity.class)));
         btOpenApp.setOnClickListener((v) -> openFullApp());
+        btDiagnostics.setOnClickListener((v) -> saveDiagnostics());
 
         if (requestStoragePermission()) return;
         refreshState();
@@ -135,6 +143,15 @@ public class WD2Launcher extends AppCompatActivity {
         btLaunch.setEnabled(!isBusy);
         btSettings.setEnabled(!isBusy);
         btOpenApp.setEnabled(!isBusy);
+        btDiagnostics.setEnabled(!isBusy);
+    }
+
+    /** One file with everything needed to tell why the game did not start. */
+    private void saveDiagnostics() {
+        File output = new File(android.os.Environment.getExternalStoragePublicDirectory(
+                android.os.Environment.DIRECTORY_DOWNLOADS), "wd2-diagnostics.txt");
+        boolean written = WD2Diagnostics.write(this, output);
+        AppUtils.showToast(this, written ? "Saved to " + output.getPath() : "Could not write " + output.getPath());
     }
 
     private Container findContainer() {
